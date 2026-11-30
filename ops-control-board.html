@@ -281,7 +281,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     }
     if (b.col < a.col && a.row === b.row) { // backward, same row (ZenBoard → PM agent): a parallel return line under the forward one
       const y = a.y + NH / 2 + 16, x1 = a.x, x2 = b.x + NW;
-      return { d: "M" + x1 + "," + y + " L" + x2 + "," + y, lx: (x1 + x2) / 2, ly: y + 14, anchor: "middle" };
+      return { d: "M" + x1 + "," + y + " L" + x2 + "," + y, lx: x2 + 4, ly: y + 14, anchor: "start" };
     }
     if (b.col < a.col) { // backward (ssd → NetSuite account): leave from the left edge, arrive at the target's bottom
       const x0 = a.x, y0 = a.y + NH / 2, x3 = b.x + NW / 2, y3 = b.y + NH, c1x = x0 - 60, c1y = y0, c2x = x3, c2y = y3 + 60;
