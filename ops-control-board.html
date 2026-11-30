@@ -71,15 +71,39 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
 .now.idle { border-left-color: var(--skip); }
 .now.idle .lbl { color: var(--skip); }
 
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; display: flex; flex-direction: column; gap: 4px; position: relative; }
 .kpi:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kpi .n { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 .kpi .l { font-size: 12px; color: var(--ink-2); font-weight: 500; }
 .kpi::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--c, var(--skip)); }
 .kpi.active { border-color: var(--c, var(--accent)); box-shadow: inset 0 0 0 1px var(--c, var(--accent)); }
-.kpi[data-s="running"] { --c: var(--run); } .kpi[data-s="pending"] { --c: var(--pend); } .kpi[data-s="waiting_approval"] { --c: var(--appr); }
-.kpi[data-s="handed_to_pm"] { --c: var(--pm); } .kpi[data-s="skipped"] { --c: var(--skip); } .kpi[data-s="done"] { --c: var(--done); } .kpi[data-s="blocked"] { --c: var(--block); }
+.kpi[data-s="running"] { --c: var(--run); } .kpi[data-s="pending"] { --c: var(--pend); } .kpi[data-s="with_you"] { --c: var(--appr); }
+.kpi[data-s="handed_to_pm"] { --c: var(--pm); } .kpi[data-s="skipped"] { --c: var(--skip); } .kpi[data-s="done"] { --c: var(--done); } .kpi[data-s="overdue"] { --c: var(--block); } .kpi[data-s="pickup"] { --c: var(--pend); }
+.kpi[data-s="overdue"] .n:not(:empty) { color: var(--block); }
+.kpi[data-s="overdue"][data-zero="1"] .n { color: inherit; }
+
+/* who holds the ball */
+.ball { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+.ball b { color: var(--run); font-weight: 600; }
+.ball.me b { color: var(--appr); }
+.ball.late b, .ball.late .due { color: var(--block); font-weight: 600; }
+.ball .next { color: var(--ink); }
+.task.late { border-color: var(--block); }
+.pill.late { background: var(--block-bg); color: var(--block); font-weight: 600; }
+
+/* activity feed */
+.activity { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.activity h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 8px; }
+.activity h2 .cnt { font-family: var(--font-mono); color: var(--ink-2); }
+.activity ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.activity li { display: grid; grid-template-columns: 150px auto 1fr; gap: 10px; align-items: baseline; font-size: 13px; padding: 4px 0; border-top: 1px solid var(--line); }
+.activity li:first-child { border-top: 0; }
+.activity .t { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+.activity .who { font-family: var(--font-mono); font-size: 11px; color: var(--accent); white-space: nowrap; }
+.activity .who.me { color: var(--appr); }
+.activity .ref { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); cursor: pointer; text-decoration: underline dotted; }
+@media (max-width: 640px) { .activity li { grid-template-columns: 1fr; gap: 2px; } }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .toolbar select, .toolbar input { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
@@ -172,7 +196,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   <header>
     <div>
       <h1>Ops Control Board</h1>
-      <div class="sub">How work flows between the agents, what is running, what is queued, what is waiting on you, and what was skipped. Work items themselves live on <a href="https://claude.ai/artifact/3kk73WuY3oQA8MBEVHKVHC" target="_blank" rel="noopener">ZenBoard</a>.</div>
+      <div class="sub">Every task shows who holds the ball, what happens next and when it is due. A dispatcher checks this board every 30 minutes while the Claude app is open and picks up your decisions. Work items themselves live on <a href="https://claude.ai/artifact/3kk73WuY3oQA8MBEVHKVHC" target="_blank" rel="noopener">ZenBoard</a>.</div>
     </div>
     <div class="meta">
       <span class="live" id="live"><i></i><span id="liveTxt">connecting</span></span>
@@ -181,11 +205,13 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   </header>
 
   <div id="banner" hidden></div>
+  <div id="dog" class="banner err" hidden></div>
 
   <section class="now idle" id="now">
     <span class="lbl" id="nowLbl">Now</span>
     <span class="txt" id="nowTxt">Waiting for the first run to report in.</span>
     <span class="note" id="nowNote"></span>
+    <span class="note" id="nowDog"></span>
   </section>
 
   <section class="flow" aria-label="Data flow between agents">
@@ -197,13 +223,19 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   </section>
 
   <section class="kpis" id="kpis">
+    <button class="kpi" data-s="with_you"><span class="n" id="k-with_you">0</span><span class="l">With you (approve / answer)</span></button>
+    <button class="kpi" data-s="pickup"><span class="n" id="k-pickup">0</span><span class="l">Decided, waiting for agent pickup</span></button>
+    <button class="kpi" data-s="overdue"><span class="n" id="k-overdue">0</span><span class="l">Overdue (held past due time)</span></button>
     <button class="kpi" data-s="running"><span class="n" id="k-running">0</span><span class="l">Running</span></button>
-    <button class="kpi" data-s="pending"><span class="n" id="k-pending">0</span><span class="l">Pending (queued)</span></button>
-    <button class="kpi" data-s="waiting_approval"><span class="n" id="k-waiting_approval">0</span><span class="l">Waiting on your approval</span></button>
+    <button class="kpi" data-s="pending"><span class="n" id="k-pending">0</span><span class="l">Queued for an agent</span></button>
     <button class="kpi" data-s="handed_to_pm"><span class="n" id="k-handed_to_pm">0</span><span class="l">Handed to PM agent</span></button>
-    <button class="kpi" data-s="blocked"><span class="n" id="k-blocked">0</span><span class="l">Blocked (needs your call)</span></button>
     <button class="kpi" data-s="skipped"><span class="n" id="k-skipped">0</span><span class="l">Skipped</span></button>
     <button class="kpi" data-s="done"><span class="n" id="k-done">0</span><span class="l">Done (last 3 days)</span></button>
+  </section>
+
+  <section class="activity" id="activity">
+    <h2>Activity <span class="cnt" id="actCnt"></span><button class="btn flowToggle" id="actToggle" type="button" aria-expanded="true" aria-controls="actList">Hide</button></h2>
+    <ol id="actList"><li class="empty">No activity recorded yet.</li></ol>
   </section>
 
   <div class="toolbar">
@@ -220,19 +252,32 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
 
 <script>
 (function () {
-  const ORDER = ["waiting_approval", "blocked", "running", "pending", "handed_to_pm", "approved", "declined", "skipped", "done"];
+  const ORDER = ["waiting_approval", "blocked", "approved", "declined", "running", "pending", "handed_to_pm", "skipped", "done"];
   const LABEL = {
-    running: "Running now", pending: "Pending (queued)", waiting_approval: "Waiting on your approval",
+    running: "Running now", pending: "Queued for an agent", waiting_approval: "Waiting on your approval",
     handed_to_pm: "Handed to the PM agent (on ZenBoard)", blocked: "Blocked — needs your call", skipped: "Skipped",
-    done: "Done", approved: "Approved by you (agent to act)", declined: "Declined by you"
+    done: "Done", approved: "Decided by you — waiting for the agent to pick up", declined: "Declined by you — waiting for the agent to close"
   };
-  const PILL = { running: "running", pending: "pending", waiting_approval: "needs approval", handed_to_pm: "→ PM agent", blocked: "blocked", skipped: "skipped", done: "done", approved: "approved", declined: "declined" };
+  const PILL = { running: "running", pending: "queued", waiting_approval: "needs approval", handed_to_pm: "→ PM agent", blocked: "blocked", skipped: "skipped", done: "done", approved: "decided", declined: "declined" };
+  const PICKUP_MIN = 60; // an agent must pick up a decision within this many minutes
+  const ACTIVE = (t) => t.status !== "done" && t.status !== "skipped";
+  // who holds the ball right now: a stored `ball`, else derived from status
+  const holder = (t) => t.ball || (t.status === "waiting_approval" || t.status === "blocked" ? "shiva" : !ACTIVE(t) ? "" : t.status === "handed_to_pm" ? "pm-followup-agent" : t.agent || "pm-followup-agent");
+  const awaitingPickup = (t) => (t.status === "approved" || t.status === "declined") && !t.pickedUpAt;
+  const dueOf = (t) => t.dueAt || (awaitingPickup(t) && t.decision && t.decision.at ? t.decision.at + PICKUP_MIN * 60000 : 0);
+  const isLate = (t) => ACTIVE(t) && dueOf(t) > 0 && dueOf(t) < Date.now();
+  const FILTERS = {
+    with_you: (t) => t.status === "waiting_approval" || t.status === "blocked",
+    pickup: awaitingPickup, overdue: isLate,
+    running: (t) => t.status === "running", pending: (t) => t.status === "pending", handed_to_pm: (t) => t.status === "handed_to_pm",
+    skipped: (t) => t.status === "skipped", done: (t) => t.status === "done"
+  };
   const $ = (s) => document.querySelector(s);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (ms) => { if (!ms) return ""; try { return new Date(ms).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" }) + " IST"; } catch (e) { return new Date(ms).toISOString(); } };
   const ago = (ms) => { if (!ms) return ""; const d = Date.now() - ms; const m = Math.round(d / 60000); if (m < 1) return "just now"; if (m < 60) return m + " min"; const h = Math.round(m / 60); if (h < 48) return h + " h"; return Math.round(h / 24) + " d"; };
 
-  let tasks = [], runs = {}, status = null, canWrite = null, db = null, uid = null;
+  let tasks = [], runs = {}, status = null, canWrite = null, db = null, uid = null, dog = null, events = [];
   // notes being typed into decision boxes: kept across re-renders (live updates rebuild the cards)
   const drafts = {};
   const draftKey = (id) => "ocb.draft." + id;
@@ -352,15 +397,32 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     renderFlow();
     // counters (done counts last 3 days only)
     const cutoff = Date.now() - 3 * 86400000;
-    const counts = {};
-    for (const t of tasks) {
-      if (t.status === "done" && (t.updatedAt || 0) < cutoff) continue;
-      counts[t.status] = (counts[t.status] || 0) + 1;
-    }
-    for (const s of ["running", "pending", "waiting_approval", "handed_to_pm", "blocked", "skipped", "done"]) {
-      const el = document.getElementById("k-" + s); if (el) el.textContent = counts[s] || 0;
+    for (const k of Object.keys(FILTERS)) {
+      const n = tasks.filter((t) => FILTERS[k](t) && !(t.status === "done" && (t.updatedAt || 0) < cutoff)).length;
+      const el = document.getElementById("k-" + k); if (el) { el.textContent = n; el.parentElement.dataset.zero = n ? "0" : "1"; }
     }
     document.querySelectorAll(".kpi").forEach((k) => k.classList.toggle("active", k.dataset.s === filters.status));
+
+    // watchdog: is anyone actually checking the board?
+    const late = tasks.filter(isLate), stuck = tasks.filter((t) => awaitingPickup(t) && isLate(t));
+    let dogTxt = "", dogErr = "";
+    if (dog && dog.lastCheckAt) {
+      const iv = dog.intervalMin || 30, age = Date.now() - dog.lastCheckAt;
+      dogTxt = "Dispatcher checked " + ago(dog.lastCheckAt) + " ago" + (dog.nextCheckAt ? " · next ≈ " + fmt(dog.nextCheckAt) : "") + (dog.lastResult ? " · " + dog.lastResult : "");
+      if (age > 2 * iv * 60000) dogErr = "No agent has checked the board since " + fmt(dog.lastCheckAt) + ". The dispatcher only runs while the Claude desktop app is open: open the app, or tell Claude in chat what to pick up.";
+    } else {
+      dogTxt = "Dispatcher has not checked in yet.";
+      dogErr = "No dispatcher has ever checked this board. Decisions you make here are not picked up until it runs (Claude desktop app open, task \"Ops Dispatcher\").";
+    }
+    if (stuck.length) dogErr = (dogErr ? dogErr + " " : "") + stuck.length + " decision" + (stuck.length > 1 ? "s" : "") + " of yours waited more than " + PICKUP_MIN + " min for an agent: " + stuck.map((t) => t.id).join(", ") + ".";
+    $("#nowDog").textContent = dogTxt;
+    const dogEl = $("#dog"); dogEl.textContent = dogErr; dogEl.hidden = !dogErr;
+
+    // activity feed
+    const list = $("#actList"), evs = events.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 25);
+    $("#actCnt").textContent = evs.length ? evs.length : "";
+    list.innerHTML = evs.length ? evs.map((e) => '<li><span class="t">' + esc(fmt(e.at)) + '</span><span class="who' + (e.agent === "shiva" ? " me" : "") + '">' + esc(e.agent === "shiva" ? "you" : e.agent || "agent") + "</span><span>" + esc(e.text) + (e.taskId ? ' <span class="ref" data-ref="' + esc(e.taskId) + '">' + esc(e.taskId) + "</span>" : "") + "</span></li>").join("") : '<li class="empty">No activity recorded yet.</li>';
+    list.querySelectorAll("[data-ref]").forEach((r) => r.addEventListener("click", () => { filters = { status: "", run: "", agent: "", text: r.dataset.ref, edge: "" }; $("#fText").value = r.dataset.ref; render(); $("#groups").scrollIntoView({ behavior: "smooth", block: "start" }); }));
 
     // now strip
     const now = $("#now");
@@ -391,7 +453,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     const edge = EDGES.find((x) => x.id === filters.edge);
     const vis = tasks.filter((t) =>
       (!edge || edge.pick(t)) &&
-      (!filters.status || t.status === filters.status) &&
+      (!filters.status || (FILTERS[filters.status] || (() => true))(t)) &&
       (!filters.run || t.run === filters.run) &&
       (!filters.agent || t.agent === filters.agent) &&
       (!q || ((t.title || "") + " " + (t.detail || "") + " " + (t.project || "") + " " + (t.reason || "")).toLowerCase().includes(q)) &&
@@ -413,11 +475,19 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   }
 
   function taskEl(t) {
-    const el = document.createElement("article"); el.className = "task"; el.dataset.s = t.status;
+    const el = document.createElement("article"); el.className = "task" + (isLate(t) ? " late" : ""); el.dataset.s = t.status;
     const run = runs[t.run];
     let html = '<span class="bar"></span><div class="main">';
     html += '<div class="title">' + (t.status === "running" ? '<span class="pulse"></span>' : "") + esc(t.title) + "</div>";
-    html += '<div class="chips"><span class="pill s">' + esc(PILL[t.status] || t.status) + "</span>";
+    const h = holder(t), due = dueOf(t);
+    if (h) {
+      html += '<div class="ball' + (h === "shiva" ? " me" : "") + (isLate(t) ? " late" : "") + '"><span>Ball: <b>' + (h === "shiva" ? "you" : esc(h)) + "</b>" + (t.ballSince ? " · held " + esc(ago(t.ballSince)) : "") + "</span>";
+      if (t.next) html += '<span class="next">next: ' + esc(t.next) + "</span>";
+      if (due) html += '<span class="due">' + (isLate(t) ? "overdue by " + esc(ago(due)) : "due " + esc(fmt(due))) + "</span>";
+      if (t.pickedUpAt) html += "<span>picked up " + esc(fmt(t.pickedUpAt)) + "</span>";
+      html += "</div>";
+    }
+    html += '<div class="chips"><span class="pill s">' + esc(PILL[t.status] || t.status) + "</span>" + (isLate(t) ? '<span class="pill late">overdue</span>' : "");
     if (t.agent) html += '<span class="pill agent">' + esc(t.agent) + "</span>";
     if (t.project) html += '<span class="pill">' + esc(t.project) + "</span>";
     if (t.priority === "high") html += '<span class="pill" style="color:var(--block)">high</span>';
@@ -455,8 +525,13 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     el.querySelectorAll("button[data-choice]").forEach((b) => (b.disabled = true));
     const declined = /decline|reject|skip|no\b/i.test(choice);
     try {
-      await db.doc("tasks/" + t.id).update({ status: declined ? "declined" : "approved", decision: { choice, note, at: Date.now(), by: uid || "owner" }, updatedAt: Date.now() });
+      const now = Date.now(), owner = t.agent || "pm-followup-agent";
+      await db.doc("tasks/" + t.id).update({
+        status: declined ? "declined" : "approved", decision: { choice, note, at: now, by: uid || "owner" }, updatedAt: now,
+        ball: owner, ballSince: now, next: "Act on your answer: " + choice, dueAt: now + PICKUP_MIN * 60000, pickedUpAt: null
+      });
       saveDraft(t.id, "");
+      try { await db.doc("events/ev-" + now + "-" + t.id).set({ at: now, agent: "shiva", taskId: t.id, kind: "decision", text: "You decided “" + choice + "” on: " + (t.title || t.id) + (note ? " — " + note.slice(0, 160) : "") }); } catch (e2) {}
     } catch (e) {
       showBanner("Could not save your decision (" + (e && e.code ? e.code : "error") + "). Tell Claude in chat instead.", true);
       el.querySelectorAll("button[data-choice]").forEach((b) => (b.disabled = false));
@@ -483,6 +558,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   let flowShown = true; try { flowShown = localStorage.getItem("ocb.flow") !== "0"; } catch (e) {}
   setFlow(flowShown);
   $("#flowToggle").addEventListener("click", () => setFlow($("#flowBody").hidden));
+  const setAct = (shown) => { $("#actList").hidden = !shown; $("#actToggle").textContent = shown ? "Hide" : "Show"; $("#actToggle").setAttribute("aria-expanded", shown ? "true" : "false"); try { localStorage.setItem("ocb.act", shown ? "1" : "0"); } catch (e) {} };
+  let actShown = true; try { actShown = localStorage.getItem("ocb.act") !== "0"; } catch (e) {}
+  setAct(actShown);
+  $("#actToggle").addEventListener("click", () => setAct($("#actList").hidden));
 
   render();
 
@@ -508,6 +587,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
       if (!snap.metadata.fromCache) { loaded |= 2; if (loaded === 3) { clearTimeout(timer); showBanner("", false); } }
       stamp(); render();
     }, onErr);
+    db.doc("meta/dispatcher").onSnapshot((snap) => { dog = snap.exists ? snap.data() : null; render(); }, onErr);
+    db.collection("events").onSnapshot((snap) => { events = snap.docs.filter((d) => d.exists).map((d) => Object.assign({ id: d.id }, d.data())); render(); }, onErr);
     setInterval(render, 60000);
   })();
 })();
