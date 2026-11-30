@@ -188,7 +188,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   <section class="flow" aria-label="Data flow between agents">
     <h2>Data flow <span class="legend"><span><i></i>no traffic</span><span><i class="has"></i>sent</span><span><i class="on"></i>in progress</span><span><i class="wait"></i>waiting on you</span></span></h2>
     <div class="scroll"><svg id="flow" viewBox="0 0 1142 402" role="img" aria-label="Flow of work between sources, agents, ZenBoard, Shiva and destinations"></svg></div>
-    <div class="hint">Numbers on an arrow are tasks that travelled that way. Click an arrow to list them below; click an agent to see everything it owns.</div>
+    <div class="hint">Numbers on an arrow are tasks that travelled that way. Click an arrow to list them below; click an agent, or your own box, to see everything it owns.</div>
   </section>
 
   <section class="kpis" id="kpis">
@@ -244,7 +244,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     { id: "ssd", col: 1, row: 2, kind: "agent", agent: SSD, name: "SuiteScript Developer" },
     { id: "sma", col: 1, row: 3, kind: "agent", agent: SMA, name: "Social Media Agent" },
     { id: "zen", col: 2, row: 0, kind: "store", name: "ZenBoard", sub: "work items · followups" },
-    { id: "shiva", col: 2, row: 1, kind: "me", name: "Shiva", sub: "approvals · decisions" },
+    { id: "shiva", col: 2, row: 1, kind: "me", agentFilter: "shiva", name: "Shiva", sub: "approvals · decisions · board edits" },
     { id: "team", col: 3, row: 0, kind: "dst", name: "Team & clients", sub: "nudges · drafts you send" },
     { id: "liout", col: 3, row: 3, kind: "dst", name: "LinkedIn posts", sub: "only after your approval" }
   ];
@@ -257,6 +257,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     { id: "deploy", from: "ssd", to: "nsacct", label: "deployed", pick: (t) => t.agent === SSD && t.status === "done" },
     { id: "ssd-ask", from: "ssd", to: "shiva", label: "your call", pick: (t) => t.agent === SSD && DECIDE.includes(t.status) },
     { id: "handed", from: "pm", to: "zen", label: "handed", pick: (t) => t.status === "handed_to_pm" },
+    { id: "edits", from: "shiva", to: "zen", label: "your edits", pick: (t) => t.agent === "shiva" },
+    { id: "readback", from: "zen", to: "pm", label: "read back", pick: (t) => t.agent === "shiva" && !!t.synced },
     { id: "pm-ask", from: "pm", to: "shiva", label: "your call", pick: (t) => t.agent === PM && DECIDE.includes(t.status) },
     { id: "solutions", from: "pm", to: "sma", label: "done items", pick: (t) => t.agent === SMA && !!t.boardItemId },
     { id: "analytics", from: "linkedin", to: "sma", label: "stats", pick: (t) => t.agent === SMA && /^sma-w/.test(t.id) },
@@ -277,11 +279,16 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
       const g = a.x + NW + 14, x0 = a.x + NW - 18, y0 = a.y + NH, y3 = b.y;
       return { d: "M" + x0 + "," + y0 + " C" + x0 + "," + (y0 + 22) + " " + g + "," + (y0 + 8) + " " + g + "," + (y0 + 30) + " L" + g + "," + (y3 - 30) + " C" + g + "," + (y3 - 8) + " " + x0 + "," + (y3 - 22) + " " + x0 + "," + y3, lx: g + 6, ly: (y0 + y3) / 2 + 4, anchor: "start" };
     }
+    if (b.col < a.col && a.row === b.row) { // backward, same row (ZenBoard → PM agent): a parallel return line under the forward one
+      const y = a.y + NH / 2 + 16, x1 = a.x, x2 = b.x + NW;
+      return { d: "M" + x1 + "," + y + " L" + x2 + "," + y, lx: (x1 + x2) / 2, ly: y + 14, anchor: "middle" };
+    }
     if (b.col < a.col) { // backward (ssd → NetSuite account): leave from the left edge, arrive at the target's bottom
       const x0 = a.x, y0 = a.y + NH / 2, x3 = b.x + NW / 2, y3 = b.y + NH, c1x = x0 - 60, c1y = y0, c2x = x3, c2y = y3 + 60;
       return { d: "M" + x0 + "," + y0 + " C" + c1x + "," + c1y + " " + c2x + "," + c2y + " " + x3 + "," + y3, lx: bez(x0, c1x, c2x, x3, 0.5) - 8, ly: bez(y0, c1y, c2y, y3, 0.5) + 4, anchor: "end" };
     }
-    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, dx = (x2 - x1) / 2;
+    const off = a.row === b.row && EDGES.some((o) => o.from === e.to && o.to === e.from) ? -8 : 0; // leave room for a return line
+    const x1 = a.x + NW, y1 = a.y + NH / 2 + off, x2 = b.x, y2 = b.y + NH / 2 + off, dx = (x2 - x1) / 2;
     return { d: "M" + x1 + "," + y1 + " C" + (x1 + dx) + "," + y1 + " " + (x2 - dx) + "," + y2 + " " + x2 + "," + y2, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 - 7, anchor: "middle" };
   }
   function renderFlow() {
@@ -307,8 +314,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
         const r = mine.filter((t) => t.status === "running").length, p = mine.filter((t) => t.status === "pending").length, w = mine.filter((t) => t.status === "waiting_approval" || t.status === "blocked").length;
         sub = "run " + r + " · queue " + p + " · you " + w; busy = r > 0;
         cls += " clickable" + (busy ? " busy" : "") + (filters.agent === nd.agent ? " active" : "");
+      } else if (nd.agentFilter) {
+        cls += " clickable" + (filters.agent === nd.agentFilter ? " active" : "");
       }
-      s += '<g class="' + cls + '"' + (nd.agent ? ' data-agent="' + esc(nd.agent) + '" tabindex="0" role="button"' : "") + '><title>' + esc(nd.name) + "</title>";
+      const fa = nd.agent || nd.agentFilter;
+      s += '<g class="' + cls + '"' + (fa ? ' data-agent="' + esc(fa) + '" tabindex="0" role="button"' : "") + '><title>' + esc(nd.name) + "</title>";
       s += '<rect x="' + nd.x + '" y="' + nd.y + '" width="' + NW + '" height="' + NH + '"/>';
       if (nd.agent) {
         s += '<text x="' + (nd.x + 12) + '" y="' + (nd.y + 23) + '">' + esc(nd.name) + "</text>";
