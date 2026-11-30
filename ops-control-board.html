@@ -126,6 +126,9 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
 .flow .legend i.on { border-top-color: var(--run); border-top-style: dashed; }
 .flow .legend i.wait { border-top-color: var(--appr); }
 .flow .scroll { overflow-x: auto; }
+.flow .flowToggle { margin-left: auto; padding: 3px 9px; font-size: 12px; letter-spacing: 0; text-transform: none; }
+.flow.collapsed { padding-bottom: 12px; }
+.flow.collapsed h2 { margin-bottom: 0; }
 .flow svg { display: block; width: 100%; min-width: 820px; height: auto; font-family: var(--font-body); }
 .flow .hint { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
 .node rect { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; rx: 8; }
@@ -186,9 +189,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   </section>
 
   <section class="flow" aria-label="Data flow between agents">
-    <h2>Data flow <span class="legend"><span><i></i>no traffic</span><span><i class="has"></i>sent</span><span><i class="on"></i>in progress</span><span><i class="wait"></i>waiting on you</span></span></h2>
-    <div class="scroll"><svg id="flow" viewBox="0 0 1142 402" role="img" aria-label="Flow of work between sources, agents, ZenBoard, Shiva and destinations"></svg></div>
-    <div class="hint">Numbers on an arrow are tasks that travelled that way. Click an arrow to list them below; click an agent, or your own box, to see everything it owns.</div>
+    <h2>Data flow <span class="legend" id="flowLegend"><span><i></i>no traffic</span><span><i class="has"></i>sent</span><span><i class="on"></i>in progress</span><span><i class="wait"></i>waiting on you</span></span><button class="btn flowToggle" id="flowToggle" type="button" aria-expanded="true" aria-controls="flowBody">Hide</button></h2>
+    <div id="flowBody">
+      <div class="scroll"><svg id="flow" viewBox="0 0 1142 402" role="img" aria-label="Flow of work between sources, agents, ZenBoard, Shiva and destinations"></svg></div>
+      <div class="hint">Numbers on an arrow are tasks that travelled that way. Click an arrow to list them below; click an agent, or your own box, to see everything it owns.</div>
+    </div>
   </section>
 
   <section class="kpis" id="kpis">
@@ -281,7 +286,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     }
     if (b.col < a.col && a.row === b.row) { // backward, same row (ZenBoard → PM agent): a parallel return line under the forward one
       const y = a.y + NH / 2 + 16, x1 = a.x, x2 = b.x + NW;
-      return { d: "M" + x1 + "," + y + " L" + x2 + "," + y, lx: x2 + 4, ly: y + 14, anchor: "start" };
+      return { d: "M" + x1 + "," + y + " L" + x2 + "," + y, lx: x2 + 4, ly: y - 6, anchor: "start" };
     }
     if (b.col < a.col) { // backward (ssd → NetSuite account): leave from the left edge, arrive at the target's bottom
       const x0 = a.x, y0 = a.y + NH / 2, x3 = b.x + NW / 2, y3 = b.y + NH, c1x = x0 - 60, c1y = y0, c2x = x3, c2y = y3 + 60;
@@ -290,10 +295,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     const off = a.row === b.row && EDGES.some((o) => o.from === e.to && o.to === e.from) ? -8 : 0; // leave room for a return line
     const x1 = a.x + NW, y1 = a.y + NH / 2 + off, x2 = b.x, y2 = b.y + NH / 2 + off, dx = (x2 - x1) / 2;
     const d = "M" + x1 + "," + y1 + " C" + (x1 + dx) + "," + y1 + " " + (x2 - dx) + "," + y2 + " " + x2 + "," + y2;
-    if (a.row === b.row) return { d, lx: (x1 + x2) / 2, ly: y1 - 7, anchor: "middle" };
-    // diagonal: label two-thirds along, clear of labels near the start node
-    const t = 0.68, lx = bez(x1, x1 + dx, x2 - dx, x2, t), ly = bez(y1, y1, y2, y2, t);
-    return { d, lx: lx + (y2 > y1 ? 10 : -10), ly: ly + (y2 > y1 ? -4 : 10), anchor: y2 > y1 ? "start" : "end" };
+    return { d, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 - 7, anchor: "middle" };
   }
   function renderFlow() {
     const svg = $("#flow"); if (!svg) return;
@@ -460,6 +462,16 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   $("#fText").addEventListener("input", (e) => { filters.text = e.target.value; render(); });
   $("#clearF").addEventListener("click", () => { filters = { status: "", run: "", agent: "", text: "", edge: "" }; $("#fText").value = ""; try { localStorage.removeItem("ocb.status"); } catch (e) {} render(); });
   $("#edgeChip").addEventListener("click", () => { filters.edge = ""; render(); });
+  // flow chart show/hide, remembered per browser
+  const setFlow = (shown) => {
+    const sec = $("#flowToggle").closest(".flow");
+    $("#flowBody").hidden = !shown; $("#flowLegend").hidden = !shown; sec.classList.toggle("collapsed", !shown);
+    $("#flowToggle").textContent = shown ? "Hide" : "Show flow"; $("#flowToggle").setAttribute("aria-expanded", shown ? "true" : "false");
+    try { localStorage.setItem("ocb.flow", shown ? "1" : "0"); } catch (e) {}
+  };
+  let flowShown = true; try { flowShown = localStorage.getItem("ocb.flow") !== "0"; } catch (e) {}
+  setFlow(flowShown);
+  $("#flowToggle").addEventListener("click", () => setFlow($("#flowBody").hidden));
 
   render();
 
