@@ -117,6 +117,44 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
 .pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--run); margin-right: 6px; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+/* Flow view: sources → agents → gate (ZenBoard / Shiva) → destinations, edges carry live counts */
+.flow { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px 8px; }
+.flow h2 { margin: 0 0 4px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.flow .legend { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); text-transform: none; letter-spacing: 0; display: flex; gap: 12px; flex-wrap: wrap; }
+.flow .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--line); vertical-align: middle; margin-right: 4px; }
+.flow .legend i.has { border-top-color: var(--ink-3); }
+.flow .legend i.on { border-top-color: var(--run); border-top-style: dashed; }
+.flow .legend i.wait { border-top-color: var(--appr); }
+.flow .scroll { overflow-x: auto; }
+.flow svg { display: block; width: 100%; min-width: 760px; height: auto; font-family: var(--font-body); }
+.flow .hint { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+.node rect { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; rx: 8; }
+.node.agent rect { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
+.node.me rect { fill: var(--appr-bg); stroke: var(--appr); stroke-width: 1.5; }
+.node.store rect { fill: var(--pm-bg); stroke: var(--pm); }
+.node text { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.node text.sub { fill: var(--ink-2); font-size: 10.5px; font-weight: 400; font-family: var(--font-mono); }
+.node.agent.busy text.sub { fill: var(--run); }
+.node.clickable { cursor: pointer; }
+.node.clickable:hover rect { filter: brightness(0.97); }
+.node.active rect { stroke-width: 3; }
+.edge { cursor: pointer; }
+.edge path { fill: none; stroke: var(--line); stroke-width: 1.5; marker-end: url(#arr-dim); }
+.edge.has path { stroke: var(--ink-3); stroke-width: 2; marker-end: url(#arr-has); }
+.edge.wait path { stroke: var(--appr); stroke-width: 2.5; marker-end: url(#arr-wait); }
+.edge.on path { stroke: var(--run); stroke-width: 2.5; stroke-dasharray: 6 5; animation: flow 1s linear infinite; marker-end: url(#arr-on); }
+.edge.active path { stroke: var(--accent); stroke-width: 3; marker-end: url(#arr-active); }
+.edge text { font-family: var(--font-mono); font-size: 11px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.edge.has text { fill: var(--ink); }
+.edge.on text { fill: var(--run); }
+.edge.wait text { fill: var(--appr); font-weight: 500; }
+.edge.active text { fill: var(--accent); font-weight: 600; }
+.edge:hover path { stroke-width: 3; }
+#arr-dim path { fill: var(--line); } #arr-has path { fill: var(--ink-3); } #arr-on path { fill: var(--run); } #arr-wait path { fill: var(--appr); } #arr-active path { fill: var(--accent); }
+@keyframes flow { to { stroke-dashoffset: -11; } }
+@media (prefers-reduced-motion: reduce) { .edge.on path { animation: none; } }
+.chip { font-family: var(--font-mono); font-size: 12px; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); cursor: pointer; }
+
 .empty { color: var(--ink-3); font-size: 13px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; }
 .banner { background: var(--pend-bg); color: var(--pend); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
 .banner.err { background: var(--block-bg); color: var(--block); }
@@ -130,7 +168,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   <header>
     <div>
       <h1>Ops Control Board</h1>
-      <div class="sub">What the agents are doing right now, what is queued, what is waiting on you, what was handed to the PM agent, and what was skipped. Work items themselves live on <a href="https://claude.ai/artifact/3kk73WuY3oQA8MBEVHKVHC" target="_blank" rel="noopener">ZenBoard</a>.</div>
+      <div class="sub">How work flows between the agents, what is running, what is queued, what is waiting on you, and what was skipped. Work items themselves live on <a href="https://claude.ai/artifact/3kk73WuY3oQA8MBEVHKVHC" target="_blank" rel="noopener">ZenBoard</a>.</div>
     </div>
     <div class="meta">
       <span class="live" id="live"><i></i><span id="liveTxt">connecting</span></span>
@@ -144,6 +182,12 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     <span class="lbl" id="nowLbl">Now</span>
     <span class="txt" id="nowTxt">Waiting for the first run to report in.</span>
     <span class="note" id="nowNote"></span>
+  </section>
+
+  <section class="flow" aria-label="Data flow between agents">
+    <h2>Data flow <span class="legend"><span><i></i>no traffic</span><span><i class="has"></i>sent</span><span><i class="on"></i>in progress</span><span><i class="wait"></i>waiting on you</span></span></h2>
+    <div class="scroll"><svg id="flow" viewBox="0 0 1012 274" role="img" aria-label="Flow of work between sources, agents, ZenBoard, Shiva and destinations"></svg></div>
+    <div class="hint">Numbers on an arrow are tasks that travelled that way. Click an arrow to list them below; click an agent to see everything it owns.</div>
   </section>
 
   <section class="kpis" id="kpis">
@@ -160,6 +204,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     <select id="fRun"><option value="">All runs</option></select>
     <select id="fAgent"><option value="">All agents</option></select>
     <input id="fText" type="search" placeholder="Filter by text…" aria-label="Filter tasks by text">
+    <button class="chip" id="edgeChip" type="button" hidden></button>
     <span class="spacer"></span>
     <button class="btn" id="clearF" type="button">Clear filters</button>
   </div>
@@ -182,10 +227,90 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   const ago = (ms) => { if (!ms) return ""; const d = Date.now() - ms; const m = Math.round(d / 60000); if (m < 1) return "just now"; if (m < 60) return m + " min"; const h = Math.round(m / 60); if (h < 48) return h + " h"; return Math.round(h / 24) + " d"; };
 
   let tasks = [], runs = {}, status = null, canWrite = null, db = null, uid = null;
-  let filters = { status: "", run: "", agent: "", text: "" };
+  let filters = { status: "", run: "", agent: "", text: "", edge: "" };
   try { filters.status = localStorage.getItem("ocb.status") || ""; } catch (e) {}
 
+  // ---- flow graph ---------------------------------------------------------
+  const PM = "pm-followup-agent", NS = "netsuite-ops", SMA = "social-media-agent";
+  const DECIDE = ["waiting_approval", "blocked", "approved", "declined"];
+  const NW = 200, NH = 58, COLX = [16, 276, 536, 796], ROWY = (r) => 16 + r * 92;
+  const NODES = [
+    { id: "m365", col: 0, row: 0, kind: "src", name: "Outlook · Teams · Calendar", sub: "Microsoft 365" },
+    { id: "linkedin", col: 0, row: 2, kind: "src", name: "LinkedIn", sub: "analytics · feed" },
+    { id: "pm", col: 1, row: 0, kind: "agent", agent: PM, name: "PM Followup Agent" },
+    { id: "ns", col: 1, row: 1, kind: "agent", agent: NS, name: "NetSuite Ops Agent" },
+    { id: "sma", col: 1, row: 2, kind: "agent", agent: SMA, name: "Social Media Agent" },
+    { id: "zen", col: 2, row: 0, kind: "store", name: "ZenBoard", sub: "work items · followups" },
+    { id: "shiva", col: 2, row: 1, kind: "me", name: "Shiva", sub: "approvals · decisions" },
+    { id: "team", col: 3, row: 0, kind: "dst", name: "Team & clients", sub: "nudges · drafts you send" },
+    { id: "liout", col: 3, row: 2, kind: "dst", name: "LinkedIn posts", sub: "only after your approval" }
+  ];
+  const EDGES = [
+    { id: "scan", from: "m365", to: "pm", label: "scan", pick: (t) => t.agent === PM && !t.boardItemId && !DECIDE.includes(t.status) },
+    { id: "checks", from: "pm", to: "ns", label: "checks", pick: (t) => t.agent === NS },
+    { id: "findings", from: "ns", to: "pm", label: "findings", pick: (t) => t.agent === NS && t.status === "done" },
+    { id: "handed", from: "pm", to: "zen", label: "handed over", pick: (t) => t.status === "handed_to_pm" },
+    { id: "pm-ask", from: "pm", to: "shiva", label: "your call", pick: (t) => t.agent === PM && DECIDE.includes(t.status) },
+    { id: "solutions", from: "pm", to: "sma", label: "done items", pick: (t) => t.agent === SMA && !!t.boardItemId },
+    { id: "analytics", from: "linkedin", to: "sma", label: "weekly stats", pick: (t) => t.agent === SMA && /^sma-w/.test(t.id) },
+    { id: "sma-ask", from: "sma", to: "shiva", label: "approval queue", pick: (t) => t.agent === SMA && DECIDE.includes(t.status) },
+    { id: "drafts", from: "shiva", to: "team", label: "approved drafts", pick: (t) => t.agent === PM && t.status === "approved" },
+    { id: "posts", from: "shiva", to: "liout", label: "approved posts", pick: (t) => t.agent === SMA && t.status === "approved" }
+  ];
+  const nodeById = {}; for (const n of NODES) { n.x = COLX[n.col]; n.y = ROWY(n.row); nodeById[n.id] = n; }
+  function edgePath(e) {
+    const a = nodeById[e.from], b = nodeById[e.to];
+    if (a.col === b.col && Math.abs(a.row - b.row) === 1) { // adjacent vertical pair (pm ↔ ns)
+      const down = b.row > a.row, x = a.x + NW * (down ? 0.38 : 0.62);
+      const y1 = down ? a.y + NH : a.y, y2 = down ? b.y : b.y + NH;
+      return { d: "M" + x + "," + y1 + " L" + x + "," + y2, lx: x + (down ? -6 : 6), ly: (y1 + y2) / 2 + 4, anchor: down ? "end" : "start" };
+    }
+    if (a.col === b.col) { // same column, skipping a row: route through the left gutter
+      const g = a.x - 14, x0 = a.x + 18, y0 = a.y + NH, y3 = b.y;
+      return { d: "M" + x0 + "," + y0 + " C" + x0 + "," + (y0 + 22) + " " + g + "," + (y0 + 8) + " " + g + "," + (y0 + 30) + " L" + g + "," + (y3 - 30) + " C" + g + "," + (y3 - 8) + " " + x0 + "," + (y3 - 22) + " " + x0 + "," + y3, lx: g - 6, ly: (y0 + y3) / 2 + 4, anchor: "end" };
+    }
+    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, dx = (x2 - x1) / 2;
+    return { d: "M" + x1 + "," + y1 + " C" + (x1 + dx) + "," + y1 + " " + (x2 - dx) + "," + y2 + " " + x2 + "," + y2, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 - 7, anchor: "middle" };
+  }
+  function renderFlow() {
+    const svg = $("#flow"); if (!svg) return;
+    let s = '<defs>' + ["dim", "has", "on", "wait", "active"].map((k) => '<marker id="arr-' + k + '" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>').join("") + "</defs>";
+    for (const e of EDGES) {
+      const list = tasks.filter(e.pick), n = list.length;
+      const running = list.filter((t) => t.status === "running").length;
+      const waiting = list.filter((t) => t.status === "waiting_approval" || t.status === "blocked").length;
+      const skipped = list.filter((t) => t.status === "skipped").length;
+      const cls = "edge" + (filters.edge === e.id ? " active" : running ? " on" : waiting ? " wait" : n ? " has" : "");
+      let txt = e.label + " " + n;
+      if (running) txt += " · " + running + " running"; else if (waiting) txt += " · " + waiting + " on you"; else if (n && skipped === n) txt += " · skipped";
+      const p = edgePath(e);
+      s += '<g class="' + cls + '" data-edge="' + e.id + '" tabindex="0" role="button"><title>' + esc(nodeById[e.from].name + " → " + nodeById[e.to].name + ": " + txt) + "</title>";
+      s += '<path d="' + p.d + '"/><path d="' + p.d + '" style="stroke:transparent;stroke-width:14;marker-end:none"/>';
+      s += '<text x="' + p.lx + '" y="' + p.ly + '" text-anchor="' + p.anchor + '">' + esc(txt) + "</text></g>";
+    }
+    for (const nd of NODES) {
+      let sub = nd.sub || "", cls = "node " + nd.kind, busy = false;
+      if (nd.agent) {
+        const mine = tasks.filter((t) => t.agent === nd.agent);
+        const r = mine.filter((t) => t.status === "running").length, p = mine.filter((t) => t.status === "pending").length, w = mine.filter((t) => t.status === "waiting_approval" || t.status === "blocked").length;
+        sub = "run " + r + " · queue " + p + " · you " + w; busy = r > 0;
+        cls += " clickable" + (busy ? " busy" : "") + (filters.agent === nd.agent ? " active" : "");
+      }
+      s += '<g class="' + cls + '"' + (nd.agent ? ' data-agent="' + esc(nd.agent) + '" tabindex="0" role="button"' : "") + '><title>' + esc(nd.name) + "</title>";
+      s += '<rect x="' + nd.x + '" y="' + nd.y + '" width="' + NW + '" height="' + NH + '"/>';
+      s += '<text x="' + (nd.x + 12) + '" y="' + (nd.y + 24) + '">' + esc(nd.name) + "</text>";
+      s += '<text class="sub" x="' + (nd.x + 12) + '" y="' + (nd.y + 43) + '">' + esc(sub) + "</text></g>";
+    }
+    svg.innerHTML = s;
+    const act = (fn) => (ev) => { if (ev.type === "keydown" && ev.key !== "Enter" && ev.key !== " ") return; ev.preventDefault(); fn(); };
+    svg.querySelectorAll("[data-edge]").forEach((g) => { const h = act(() => { filters.edge = filters.edge === g.dataset.edge ? "" : g.dataset.edge; render(); if (filters.edge) $("#groups").scrollIntoView({ behavior: "smooth", block: "start" }); }); g.addEventListener("click", h); g.addEventListener("keydown", h); });
+    svg.querySelectorAll("[data-agent]").forEach((g) => { const h = act(() => { filters.agent = filters.agent === g.dataset.agent ? "" : g.dataset.agent; render(); }); g.addEventListener("click", h); g.addEventListener("keydown", h); });
+    const chip = $("#edgeChip"), e = EDGES.find((x) => x.id === filters.edge);
+    chip.hidden = !e; if (e) chip.textContent = "Flow: " + nodeById[e.from].name + " → " + nodeById[e.to].name + "  ✕";
+  }
+
   function render() {
+    renderFlow();
     // counters (done counts last 3 days only)
     const cutoff = Date.now() - 3 * 86400000;
     const counts = {};
@@ -224,7 +349,9 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
 
     // ledger
     const q = filters.text.trim().toLowerCase();
+    const edge = EDGES.find((x) => x.id === filters.edge);
     const vis = tasks.filter((t) =>
+      (!edge || edge.pick(t)) &&
       (!filters.status || t.status === filters.status) &&
       (!filters.run || t.run === filters.run) &&
       (!filters.agent || t.agent === filters.agent) &&
@@ -299,7 +426,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   $("#fRun").addEventListener("change", (e) => { filters.run = e.target.value; render(); });
   $("#fAgent").addEventListener("change", (e) => { filters.agent = e.target.value; render(); });
   $("#fText").addEventListener("input", (e) => { filters.text = e.target.value; render(); });
-  $("#clearF").addEventListener("click", () => { filters = { status: "", run: "", agent: "", text: "" }; $("#fText").value = ""; try { localStorage.removeItem("ocb.status"); } catch (e) {} render(); });
+  $("#clearF").addEventListener("click", () => { filters = { status: "", run: "", agent: "", text: "", edge: "" }; $("#fText").value = ""; try { localStorage.removeItem("ocb.status"); } catch (e) {} render(); });
+  $("#edgeChip").addEventListener("click", () => { filters.edge = ""; render(); });
 
   render();
 
