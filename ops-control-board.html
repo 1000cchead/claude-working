@@ -1,0 +1,331 @@
+<title>Ops Control Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a control-room strip (now + counters) over a single operations ledger grouped by state. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-2: #e9edf2;
+  --line: #d3dae3;
+  --ink: #141a22;
+  --ink-2: #4a5666;
+  --ink-3: #7a8696;
+  --accent: #0e7c86;
+  --accent-ink: #ffffff;
+  --run: #1f6feb; --run-bg: #e3edfd;
+  --pend: #b45309; --pend-bg: #fdecd2;
+  --appr: #6d28d9; --appr-bg: #ece6fb;
+  --pm: #0e7c86; --pm-bg: #d8f0f1;
+  --skip: #6b7280; --skip-bg: #e5e7eb;
+  --done: #15803d; --done-bg: #dcf5e4;
+  --block: #b91c1c; --block-bg: #fde3e3;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1419; --surface: #171d25; --surface-2: #1f2731; --line: #2b3542;
+    --ink: #e8edf3; --ink-2: #aab5c3; --ink-3: #7b8796;
+    --accent: #3cc4cf; --accent-ink: #06161a;
+    --run: #6ea8ff; --run-bg: #16284a;
+    --pend: #f5a142; --pend-bg: #3b2a12;
+    --appr: #b495ff; --appr-bg: #2c2149;
+    --pm: #3cc4cf; --pm-bg: #0f3338;
+    --skip: #9aa3af; --skip-bg: #262c35;
+    --done: #4ade80; --done-bg: #0f3321;
+    --block: #ff7b7b; --block-bg: #3f1818;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1419; --surface: #171d25; --surface-2: #1f2731; --line: #2b3542;
+  --ink: #e8edf3; --ink-2: #aab5c3; --ink-3: #7b8796;
+  --accent: #3cc4cf; --accent-ink: #06161a;
+  --run: #6ea8ff; --run-bg: #16284a;
+  --pend: #f5a142; --pend-bg: #3b2a12;
+  --appr: #b495ff; --appr-bg: #2c2149;
+  --pm: #3cc4cf; --pm-bg: #0f3338;
+  --skip: #9aa3af; --skip-bg: #262c35;
+  --done: #4ade80; --done-bg: #0f3321;
+  --block: #ff7b7b; --block-bg: #3f1818;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 18px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--ink-3); font-size: 13px; }
+.sub a { color: var(--accent); text-decoration: none; }
+.sub a:hover { text-decoration: underline; }
+.meta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+.live { display: inline-flex; align-items: center; gap: 6px; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--skip); display: inline-block; }
+.live.on i { background: var(--done); box-shadow: 0 0 0 3px var(--done-bg); }
+
+.now { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--run); border-radius: 8px; padding: 12px 16px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; }
+.now .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--run); }
+.now .txt { font-size: 15px; font-weight: 500; }
+.now .note { grid-column: 2; color: var(--ink-2); font-size: 13px; }
+.now.idle { border-left-color: var(--skip); }
+.now.idle .lbl { color: var(--skip); }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; display: flex; flex-direction: column; gap: 4px; position: relative; }
+.kpi:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kpi .n { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.kpi .l { font-size: 12px; color: var(--ink-2); font-weight: 500; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--c, var(--skip)); }
+.kpi.active { border-color: var(--c, var(--accent)); box-shadow: inset 0 0 0 1px var(--c, var(--accent)); }
+.kpi[data-s="running"] { --c: var(--run); } .kpi[data-s="pending"] { --c: var(--pend); } .kpi[data-s="waiting_approval"] { --c: var(--appr); }
+.kpi[data-s="handed_to_pm"] { --c: var(--pm); } .kpi[data-s="skipped"] { --c: var(--skip); } .kpi[data-s="done"] { --c: var(--done); } .kpi[data-s="blocked"] { --c: var(--block); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar select, .toolbar input { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.toolbar .spacer { flex: 1; }
+.btn { font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.danger { color: var(--block); border-color: var(--block); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.group { display: flex; flex-direction: column; gap: 8px; }
+.group h2 { margin: 6px 0 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 8px; }
+.group h2 .cnt { font-family: var(--font-mono); color: var(--ink-2); }
+.task { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px 10px 12px; display: grid; grid-template-columns: 4px 1fr auto; gap: 0 12px; position: relative; }
+.task .bar { border-radius: 2px; background: var(--c, var(--skip)); align-self: stretch; }
+.task[data-s="running"] { --c: var(--run); } .task[data-s="pending"] { --c: var(--pend); } .task[data-s="waiting_approval"] { --c: var(--appr); }
+.task[data-s="handed_to_pm"] { --c: var(--pm); } .task[data-s="skipped"] { --c: var(--skip); } .task[data-s="done"] { --c: var(--done); } .task[data-s="blocked"] { --c: var(--block); }
+.task[data-s="approved"] { --c: var(--done); } .task[data-s="declined"] { --c: var(--block); }
+.task .main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.task .title { font-weight: 600; font-size: 14px; }
+.task[data-s="skipped"] .title { color: var(--ink-2); }
+.task .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pill { font-family: var(--font-mono); font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+.pill.s { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); font-weight: 500; }
+.pill.agent { border: 1px solid var(--line); background: transparent; }
+.task .detail { color: var(--ink-2); font-size: 13px; white-space: pre-wrap; max-width: 72ch; }
+.task .reason { font-size: 13px; color: var(--ink-2); border-left: 2px solid var(--c); padding-left: 8px; }
+.task .reason b { color: var(--ink); }
+.task .side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); text-align: right; white-space: nowrap; }
+.task .decision { margin-top: 6px; background: var(--appr-bg); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.task .decision .q { font-weight: 600; color: var(--ink); }
+.task .decision .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.task .decision textarea { font: inherit; font-size: 13px; width: 100%; min-height: 38px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); resize: vertical; }
+.task .result { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.task .result b { color: var(--ink); }
+.pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--run); margin-right: 6px; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+.empty { color: var(--ink-3); font-size: 13px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; }
+.banner { background: var(--pend-bg); color: var(--pend); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+.banner.err { background: var(--block-bg); color: var(--block); }
+@media (max-width: 640px) {
+  .task { grid-template-columns: 4px 1fr; }
+  .task .side { grid-column: 2; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; white-space: normal; text-align: left; margin-top: 4px; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Ops Control Board</h1>
+      <div class="sub">What the agents are doing right now, what is queued, what is waiting on you, what was handed to the PM agent, and what was skipped. Work items themselves live on <a href="https://claude.ai/artifact/3kk73WuY3oQA8MBEVHKVHC" target="_blank" rel="noopener">ZenBoard</a>.</div>
+    </div>
+    <div class="meta">
+      <span class="live" id="live"><i></i><span id="liveTxt">connecting</span></span>
+      <span id="updated">updated —</span>
+    </div>
+  </header>
+
+  <div id="banner" hidden></div>
+
+  <section class="now idle" id="now">
+    <span class="lbl" id="nowLbl">Now</span>
+    <span class="txt" id="nowTxt">Waiting for the first run to report in.</span>
+    <span class="note" id="nowNote"></span>
+  </section>
+
+  <section class="kpis" id="kpis">
+    <button class="kpi" data-s="running"><span class="n" id="k-running">0</span><span class="l">Running</span></button>
+    <button class="kpi" data-s="pending"><span class="n" id="k-pending">0</span><span class="l">Pending (queued)</span></button>
+    <button class="kpi" data-s="waiting_approval"><span class="n" id="k-waiting_approval">0</span><span class="l">Waiting on your approval</span></button>
+    <button class="kpi" data-s="handed_to_pm"><span class="n" id="k-handed_to_pm">0</span><span class="l">Handed to PM agent</span></button>
+    <button class="kpi" data-s="blocked"><span class="n" id="k-blocked">0</span><span class="l">Blocked (needs your call)</span></button>
+    <button class="kpi" data-s="skipped"><span class="n" id="k-skipped">0</span><span class="l">Skipped</span></button>
+    <button class="kpi" data-s="done"><span class="n" id="k-done">0</span><span class="l">Done (last 3 days)</span></button>
+  </section>
+
+  <div class="toolbar">
+    <select id="fRun"><option value="">All runs</option></select>
+    <select id="fAgent"><option value="">All agents</option></select>
+    <input id="fText" type="search" placeholder="Filter by text…" aria-label="Filter tasks by text">
+    <span class="spacer"></span>
+    <button class="btn" id="clearF" type="button">Clear filters</button>
+  </div>
+
+  <div id="groups"></div>
+</div>
+
+<script>
+(function () {
+  const ORDER = ["waiting_approval", "blocked", "running", "pending", "handed_to_pm", "approved", "declined", "skipped", "done"];
+  const LABEL = {
+    running: "Running now", pending: "Pending (queued)", waiting_approval: "Waiting on your approval",
+    handed_to_pm: "Handed to the PM agent (on ZenBoard)", blocked: "Blocked — needs your call", skipped: "Skipped",
+    done: "Done", approved: "Approved by you (agent to act)", declined: "Declined by you"
+  };
+  const PILL = { running: "running", pending: "pending", waiting_approval: "needs approval", handed_to_pm: "→ PM agent", blocked: "blocked", skipped: "skipped", done: "done", approved: "approved", declined: "declined" };
+  const $ = (s) => document.querySelector(s);
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (ms) => { if (!ms) return ""; try { return new Date(ms).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" }) + " IST"; } catch (e) { return new Date(ms).toISOString(); } };
+  const ago = (ms) => { if (!ms) return ""; const d = Date.now() - ms; const m = Math.round(d / 60000); if (m < 1) return "just now"; if (m < 60) return m + " min"; const h = Math.round(m / 60); if (h < 48) return h + " h"; return Math.round(h / 24) + " d"; };
+
+  let tasks = [], runs = {}, status = null, canWrite = null, db = null, uid = null;
+  let filters = { status: "", run: "", agent: "", text: "" };
+  try { filters.status = localStorage.getItem("ocb.status") || ""; } catch (e) {}
+
+  function render() {
+    // counters (done counts last 3 days only)
+    const cutoff = Date.now() - 3 * 86400000;
+    const counts = {};
+    for (const t of tasks) {
+      if (t.status === "done" && (t.updatedAt || 0) < cutoff) continue;
+      counts[t.status] = (counts[t.status] || 0) + 1;
+    }
+    for (const s of ["running", "pending", "waiting_approval", "handed_to_pm", "blocked", "skipped", "done"]) {
+      const el = document.getElementById("k-" + s); if (el) el.textContent = counts[s] || 0;
+    }
+    document.querySelectorAll(".kpi").forEach((k) => k.classList.toggle("active", k.dataset.s === filters.status));
+
+    // now strip
+    const now = $("#now");
+    if (status && status.activity) {
+      now.classList.remove("idle"); $("#nowLbl").innerHTML = '<span class="pulse"></span>Now';
+      $("#nowTxt").textContent = status.activity;
+      $("#nowNote").textContent = (status.note || "") + (status.updatedAt ? "  ·  " + ago(status.updatedAt) + " ago" : "");
+    } else {
+      now.classList.add("idle"); $("#nowLbl").textContent = "Now";
+      $("#nowTxt").textContent = status && status.idleText ? status.idleText : "No agent is running right now.";
+      $("#nowNote").textContent = status && status.updatedAt ? "last update " + fmt(status.updatedAt) : "";
+    }
+
+    // filter selects
+    const runSel = $("#fRun"), agSel = $("#fAgent");
+    const runIds = Object.keys(runs).sort((a, b) => (runs[b].startedAt || 0) - (runs[a].startedAt || 0));
+    const agents = [...new Set(tasks.map((t) => t.agent).filter(Boolean))].sort();
+    const keep = (sel, vals, label) => {
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">' + label + "</option>" + vals.map((v) => '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>").join("");
+      sel.value = vals.some((v) => v.id === cur) ? cur : "";
+    };
+    keep(runSel, runIds.map((id) => ({ id, name: (runs[id].title || id) + (runs[id].status ? " · " + runs[id].status : "") })), "All runs");
+    keep(agSel, agents.map((a) => ({ id: a, name: a })), "All agents");
+
+    // ledger
+    const q = filters.text.trim().toLowerCase();
+    const vis = tasks.filter((t) =>
+      (!filters.status || t.status === filters.status) &&
+      (!filters.run || t.run === filters.run) &&
+      (!filters.agent || t.agent === filters.agent) &&
+      (!q || ((t.title || "") + " " + (t.detail || "") + " " + (t.project || "") + " " + (t.reason || "")).toLowerCase().includes(q)) &&
+      !(t.status === "done" && (t.updatedAt || 0) < cutoff && !filters.status)
+    );
+    const groups = $("#groups"); groups.innerHTML = "";
+    if (!vis.length) { groups.innerHTML = '<div class="empty">' + (tasks.length ? "Nothing matches these filters." : "No tasks yet. The next agent run writes its task list here.") + "</div>"; return; }
+    for (const s of ORDER) {
+      const list = vis.filter((t) => t.status === s).sort((a, b) => (a.order || 0) - (b.order || 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+      if (!list.length) continue;
+      const g = document.createElement("section"); g.className = "group";
+      g.innerHTML = "<h2>" + esc(LABEL[s] || s) + ' <span class="cnt">' + list.length + "</span></h2>";
+      for (const t of list) g.appendChild(taskEl(t));
+      groups.appendChild(g);
+    }
+  }
+
+  function taskEl(t) {
+    const el = document.createElement("article"); el.className = "task"; el.dataset.s = t.status;
+    const run = runs[t.run];
+    let html = '<span class="bar"></span><div class="main">';
+    html += '<div class="title">' + (t.status === "running" ? '<span class="pulse"></span>' : "") + esc(t.title) + "</div>";
+    html += '<div class="chips"><span class="pill s">' + esc(PILL[t.status] || t.status) + "</span>";
+    if (t.agent) html += '<span class="pill agent">' + esc(t.agent) + "</span>";
+    if (t.project) html += '<span class="pill">' + esc(t.project) + "</span>";
+    if (t.priority === "high") html += '<span class="pill" style="color:var(--block)">high</span>';
+    if (run) html += '<span class="pill">' + esc(run.title || t.run) + "</span>";
+    html += "</div>";
+    if (t.detail) html += '<div class="detail">' + esc(t.detail) + "</div>";
+    if (t.reason) html += '<div class="reason"><b>' + (t.status === "skipped" ? "Why skipped: " : t.status === "blocked" ? "Blocker: " : "Note: ") + "</b>" + esc(t.reason) + "</div>";
+    if (t.result) html += '<div class="result"><b>Result: </b>' + esc(t.result) + "</div>";
+    if (t.recommendation) html += '<div class="result"><b>Recommendation: </b>' + esc(t.recommendation) + "</div>";
+    if (t.boardItemId) html += '<div class="result"><b>ZenBoard item: </b><span style="font-family:var(--font-mono)">' + esc(t.boardItemId) + "</span></div>";
+    if (t.decision && t.decision.choice) html += '<div class="result"><b>Your decision: </b>' + esc(t.decision.choice) + (t.decision.note ? " — " + esc(t.decision.note) : "") + " <span style=\"color:var(--ink-3)\">(" + esc(fmt(t.decision.at)) + ")</span></div>";
+    if ((t.status === "waiting_approval" || t.status === "blocked")) {
+      html += '<div class="decision"><div class="q">' + esc(t.question || "Approve this step?") + "</div>";
+      if (canWrite !== false) {
+        const opts = Array.isArray(t.options) && t.options.length ? t.options : ["Approve", "Decline"];
+        html += '<div class="opts">' + opts.map((o, i) => '<button class="btn ' + (i === 0 ? "primary" : (/decline|reject|no\b/i.test(o) ? "danger" : "")) + '" data-choice="' + esc(o) + '" type="button">' + esc(o) + "</button>").join("") + "</div>";
+        html += '<textarea id="note-' + esc(t.id) + '" placeholder="Optional note to the agent"></textarea>';
+      } else {
+        html += '<div class="sub">Only the board owner can decide here.</div>';
+      }
+      html += "</div>";
+    }
+    html += "</div>";
+    html += '<div class="side"><span>' + esc(t.id) + "</span>" + (t.startedAt ? "<span>started " + esc(fmt(t.startedAt)) + "</span>" : "") + (t.updatedAt ? "<span>updated " + esc(ago(t.updatedAt)) + " ago</span>" : "") + "</div>";
+    el.innerHTML = html;
+    el.querySelectorAll("button[data-choice]").forEach((b) => b.addEventListener("click", () => decide(t, b.dataset.choice, el)));
+    return el;
+  }
+
+  async function decide(t, choice, el) {
+    if (!db) return;
+    const ta = el.querySelector("textarea"); const note = ta ? ta.value.trim() : "";
+    el.querySelectorAll("button[data-choice]").forEach((b) => (b.disabled = true));
+    const declined = /decline|reject|skip|no\b/i.test(choice);
+    try {
+      await db.doc("tasks/" + t.id).update({ status: declined ? "declined" : "approved", decision: { choice, note, at: Date.now(), by: uid || "owner" }, updatedAt: Date.now() });
+    } catch (e) {
+      showBanner("Could not save your decision (" + (e && e.code ? e.code : "error") + "). Tell Claude in chat instead.", true);
+      el.querySelectorAll("button[data-choice]").forEach((b) => (b.disabled = false));
+      if (e && e.code === "invalid_argument") canWrite = false;
+    }
+  }
+
+  function showBanner(msg, err) { const b = $("#banner"); b.textContent = msg; b.className = "banner" + (err ? " err" : ""); b.hidden = !msg; }
+
+  // filters
+  document.querySelectorAll(".kpi").forEach((k) => k.addEventListener("click", () => { filters.status = filters.status === k.dataset.s ? "" : k.dataset.s; try { localStorage.setItem("ocb.status", filters.status); } catch (e) {} render(); }));
+  $("#fRun").addEventListener("change", (e) => { filters.run = e.target.value; render(); });
+  $("#fAgent").addEventListener("change", (e) => { filters.agent = e.target.value; render(); });
+  $("#fText").addEventListener("input", (e) => { filters.text = e.target.value; render(); });
+  $("#clearF").addEventListener("click", () => { filters = { status: "", run: "", agent: "", text: "" }; $("#fText").value = ""; try { localStorage.removeItem("ocb.status"); } catch (e) {} render(); });
+
+  render();
+
+  (async function boot() {
+    const user = await window.claude?.use?.("user");
+    if (user) { try { uid = await user.id(); canWrite = await user.can("data.write"); } catch (e) {} }
+    db = await window.claude?.use?.("db");
+    if (!db) { showBanner("Live data is not available in this view. Open the board on claude.ai while signed in.", true); $("#liveTxt").textContent = "offline"; return; }
+    let loaded = 0; const timer = setTimeout(() => { if (loaded < 2) showBanner("Still reaching the store… figures may be out of date.", false); }, 10000);
+    const onErr = (e) => { clearTimeout(timer); showBanner("Live updates stopped (" + (e && e.code ? e.code : "error") + "). Reload to reconnect.", true); $("#live").classList.remove("on"); $("#liveTxt").textContent = "stopped"; };
+    const stamp = () => { $("#updated").textContent = "updated " + fmt(Date.now()); };
+    db.collection("tasks").onSnapshot((snap) => {
+      tasks = snap.docs.filter((d) => d.exists).map((d) => Object.assign({ id: d.id }, d.data()));
+      if (!snap.metadata.fromCache) { loaded |= 1; if (loaded === 3) { clearTimeout(timer); showBanner("", false); } $("#live").classList.add("on"); $("#liveTxt").textContent = "live"; }
+      stamp(); render();
+    }, onErr);
+    db.collection("runs").onSnapshot((snap) => {
+      runs = {}; for (const d of snap.docs) if (d.exists) runs[d.id] = d.data();
+      render();
+    }, onErr);
+    db.doc("meta/status").onSnapshot((snap) => {
+      status = snap.exists ? snap.data() : null;
+      if (!snap.metadata.fromCache) { loaded |= 2; if (loaded === 3) { clearTimeout(timer); showBanner("", false); } }
+      stamp(); render();
+    }, onErr);
+    setInterval(render, 60000);
+  })();
+})();
+</script>

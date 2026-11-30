@@ -1,0 +1,30 @@
+# Credentials and secrets - never commit
+.env
+.env.*
+*.env
+*credential*
+*secret*
+*token*
+*.pem
+*.key
+*.p12
+*.pfx
+.claude/settings.local.json
+.netsuite/
+sdfcli*
+project.json.bak
+
+# OneDrive / Windows / Office noise
+desktop.ini
+Thumbs.db
+.DS_Store
+~$*
+*.tmp
+*.lnk
+
+# Build / dependency folders
+node_modules/
+__pycache__/
+*.pyc
+dist/
+build/
