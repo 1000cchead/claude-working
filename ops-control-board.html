@@ -233,6 +233,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   const ago = (ms) => { if (!ms) return ""; const d = Date.now() - ms; const m = Math.round(d / 60000); if (m < 1) return "just now"; if (m < 60) return m + " min"; const h = Math.round(m / 60); if (h < 48) return h + " h"; return Math.round(h / 24) + " d"; };
 
   let tasks = [], runs = {}, status = null, canWrite = null, db = null, uid = null;
+  // notes being typed into decision boxes: kept across re-renders (live updates rebuild the cards)
+  const drafts = {};
+  const draftKey = (id) => "ocb.draft." + id;
+  const loadDraft = (id) => { if (drafts[id] != null) return drafts[id]; try { return sessionStorage.getItem(draftKey(id)) || ""; } catch (e) { return ""; } };
+  const saveDraft = (id, v) => { drafts[id] = v; try { if (v) sessionStorage.setItem(draftKey(id), v); else sessionStorage.removeItem(draftKey(id)); } catch (e) {} };
   let filters = { status: "", run: "", agent: "", text: "", edge: "" };
   try { filters.status = localStorage.getItem("ocb.status") || ""; } catch (e) {}
 
@@ -392,6 +397,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
       (!q || ((t.title || "") + " " + (t.detail || "") + " " + (t.project || "") + " " + (t.reason || "")).toLowerCase().includes(q)) &&
       !(t.status === "done" && (t.updatedAt || 0) < cutoff && !filters.status)
     );
+    // remember where the cursor is so a rebuild does not interrupt typing
+    const act = document.activeElement, focus = act && act.tagName === "TEXTAREA" && act.id ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
     const groups = $("#groups"); groups.innerHTML = "";
     if (!vis.length) { groups.innerHTML = '<div class="empty">' + (tasks.length ? "Nothing matches these filters." : "No tasks yet. The next agent run writes its task list here.") + "</div>"; return; }
     for (const s of ORDER) {
@@ -402,6 +409,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
       for (const t of list) g.appendChild(taskEl(t));
       groups.appendChild(g);
     }
+    if (focus) { const ta = document.getElementById(focus.id); if (ta) { try { ta.focus({ preventScroll: true }); ta.setSelectionRange(focus.s, focus.e); } catch (e) {} } }
   }
 
   function taskEl(t) {
@@ -435,6 +443,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     html += "</div>";
     html += '<div class="side"><span>' + esc(t.id) + "</span>" + (t.startedAt ? "<span>started " + esc(fmt(t.startedAt)) + "</span>" : "") + (t.updatedAt ? "<span>updated " + esc(ago(t.updatedAt)) + " ago</span>" : "") + "</div>";
     el.innerHTML = html;
+    const ta = el.querySelector("textarea");
+    if (ta) { ta.value = loadDraft(t.id); ta.addEventListener("input", () => saveDraft(t.id, ta.value)); }
     el.querySelectorAll("button[data-choice]").forEach((b) => b.addEventListener("click", () => decide(t, b.dataset.choice, el)));
     return el;
   }
@@ -446,6 +456,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     const declined = /decline|reject|skip|no\b/i.test(choice);
     try {
       await db.doc("tasks/" + t.id).update({ status: declined ? "declined" : "approved", decision: { choice, note, at: Date.now(), by: uid || "owner" }, updatedAt: Date.now() });
+      saveDraft(t.id, "");
     } catch (e) {
       showBanner("Could not save your decision (" + (e && e.code ? e.code : "error") + "). Tell Claude in chat instead.", true);
       el.querySelectorAll("button[data-choice]").forEach((b) => (b.disabled = false));
