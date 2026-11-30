@@ -186,7 +186,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
 
   <section class="flow" aria-label="Data flow between agents">
     <h2>Data flow <span class="legend"><span><i></i>no traffic</span><span><i class="has"></i>sent</span><span><i class="on"></i>in progress</span><span><i class="wait"></i>waiting on you</span></span></h2>
-    <div class="scroll"><svg id="flow" viewBox="0 0 1012 274" role="img" aria-label="Flow of work between sources, agents, ZenBoard, Shiva and destinations"></svg></div>
+    <div class="scroll"><svg id="flow" viewBox="0 0 1052 274" role="img" aria-label="Flow of work between sources, agents, ZenBoard, Shiva and destinations"></svg></div>
     <div class="hint">Numbers on an arrow are tasks that travelled that way. Click an arrow to list them below; click an agent to see everything it owns.</div>
   </section>
 
@@ -233,7 +233,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
   // ---- flow graph ---------------------------------------------------------
   const PM = "pm-followup-agent", NS = "netsuite-ops", SMA = "social-media-agent";
   const DECIDE = ["waiting_approval", "blocked", "approved", "declined"];
-  const NW = 200, NH = 58, COLX = [16, 276, 536, 796], ROWY = (r) => 16 + r * 92;
+  const NW = 180, NH = 58, COLX = [16, 296, 576, 856], ROWY = (r) => 16 + r * 92;
   const NODES = [
     { id: "m365", col: 0, row: 0, kind: "src", name: "Outlook · Teams · Calendar", sub: "Microsoft 365" },
     { id: "linkedin", col: 0, row: 2, kind: "src", name: "LinkedIn", sub: "analytics · feed" },
@@ -249,10 +249,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text
     { id: "scan", from: "m365", to: "pm", label: "scan", pick: (t) => t.agent === PM && !t.boardItemId && !DECIDE.includes(t.status) },
     { id: "checks", from: "pm", to: "ns", label: "checks", pick: (t) => t.agent === NS },
     { id: "findings", from: "ns", to: "pm", label: "findings", pick: (t) => t.agent === NS && t.status === "done" },
-    { id: "handed", from: "pm", to: "zen", label: "handed over", pick: (t) => t.status === "handed_to_pm" },
+    { id: "handed", from: "pm", to: "zen", label: "handed", pick: (t) => t.status === "handed_to_pm" },
     { id: "pm-ask", from: "pm", to: "shiva", label: "your call", pick: (t) => t.agent === PM && DECIDE.includes(t.status) },
     { id: "solutions", from: "pm", to: "sma", label: "done items", pick: (t) => t.agent === SMA && !!t.boardItemId },
-    { id: "analytics", from: "linkedin", to: "sma", label: "weekly stats", pick: (t) => t.agent === SMA && /^sma-w/.test(t.id) },
+    { id: "analytics", from: "linkedin", to: "sma", label: "stats", pick: (t) => t.agent === SMA && /^sma-w/.test(t.id) },
     { id: "sma-ask", from: "sma", to: "shiva", label: "approval queue", pick: (t) => t.agent === SMA && DECIDE.includes(t.status) },
     { id: "drafts", from: "shiva", to: "team", label: "approved drafts", pick: (t) => t.agent === PM && t.status === "approved" },
     { id: "posts", from: "shiva", to: "liout", label: "approved posts", pick: (t) => t.agent === SMA && t.status === "approved" }
